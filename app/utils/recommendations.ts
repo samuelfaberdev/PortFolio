@@ -27,8 +27,8 @@ export const RECOMMENDATIONS: Recommendation[] = [
       en: "AI, Data Science, Data Engineering and MLOps engineer and instructor",
     },
     relation: {
-      fr: "Mon professeur au bootcamp Data Science & AI du Wagon",
-      en: "My teacher on Le Wagon's Data Science & AI bootcamp",
+      fr: "Un de mes formateurs au bootcamp Data Science & AI du Wagon",
+      en: "One of my instructors on Le Wagon's Data Science & AI bootcamp",
     },
     date: { fr: "Novembre 2026", en: "November 2026" },
     lang: "en",
