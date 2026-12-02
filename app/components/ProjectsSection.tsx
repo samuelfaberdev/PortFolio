@@ -78,10 +78,7 @@ function ProjectCard({ project }: { project: Project }) {
               {project.demo.label?.[locale] ?? t("demo")}
             </a>
           ) : (
-            <span
-              title={project.unavailable?.hint?.[locale]}
-              className="cursor-default rounded-full border border-dashed border-neutral-300 dark:border-neutral-700 px-5 py-2.5 text-sm text-neutral-500 dark:text-neutral-400 me-2 mb-2"
-            >
+            <span className="cursor-default rounded-full border border-dashed border-neutral-300 dark:border-neutral-700 px-5 py-2.5 text-sm text-neutral-500 dark:text-neutral-400 me-2 mb-2">
               {project.unavailable?.label[locale] ?? t("notOnline")}
             </span>
           )}
@@ -98,6 +95,12 @@ function ProjectCard({ project }: { project: Project }) {
             </a>
           )}
         </div>
+        {/* Indice visible partout (une infobulle ne s'affiche pas sur mobile) */}
+        {!project.demo && project.unavailable?.hint && (
+          <p className="text-sm italic text-neutral-600 dark:text-neutral-400">
+            {project.unavailable.hint[locale]}
+          </p>
+        )}
       </div>
     </article>
   );

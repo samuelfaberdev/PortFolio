@@ -269,8 +269,8 @@ export const PROJECTS: Project[] = [
         en: "🥚 Easter egg hidden on this site",
       },
       hint: {
-        fr: "Indice : un célèbre code de triche de jeu vidéo…",
-        en: "Hint: a famous video game cheat code…",
+        fr: "Indice : le plus célèbre code de triche de Konami, à taper ici au clavier (ou à glisser du doigt sur mobile).",
+        en: "Hint: Konami's most famous cheat code, to type here on your keyboard (or swipe on mobile).",
       },
     },
     repo: "https://github.com/samuelfaberdev/Seahorse-Game",
