@@ -1,6 +1,7 @@
 # samuelfaber.dev
 
 [![CI](https://github.com/samuelfaberdev/PortFolio/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelfaberdev/PortFolio/actions/workflows/ci.yml)
+[![Surveillance](https://github.com/samuelfaberdev/PortFolio/actions/workflows/surveillance.yml/badge.svg)](https://github.com/samuelfaberdev/PortFolio/actions/workflows/surveillance.yml)
 
 Portfolio de **Samuel Faber**, Concepteur Développeur d'Applications Web et IA, en recherche d'une alternance (niveau 7) ou d'un CDI en Data Science.
 
@@ -224,6 +225,18 @@ Secrets de l'environnement GitHub `production` (*Settings* → *Environments*) :
 | `VPS_KNOWN_HOSTS` | Empreinte du serveur (sortie de `ssh-keyscan`)              |
 
 Pour déployer à la main : `bash /root/apps/portfolio/scripts/deploy.sh`.
+
+## Surveillance des sites
+
+Toutes les 15 minutes environ, [`.github/workflows/surveillance.yml`](.github/workflows/surveillance.yml) vérifie que le portfolio, les statistiques Umami et les projets répondent, **API comprises**. Une page peut s'afficher alors que son API est en panne.
+
+- Les sondes sont décrites dans [`surveillance/sites.json`](surveillance/sites.json) : adresse, méthode, code attendu et texte attendu dans la réponse. Pour ajouter un projet, il suffit d'y ajouter une sonde.
+- Une sonde en échec est retentée une fois après 20 secondes, pour éviter les fausses alertes.
+- En cas de panne, une **issue** `panne-surveillance` est ouverte, ce qui envoie un e-mail et une notification. Elle est mise à jour si la panne évolue, et **fermée automatiquement** au retour à la normale.
+- Pour lancer une vérification à la main : onglet *Actions* → *Surveillance* → *Run workflow*. Le détail de chaque vérification apparaît dans le résumé de l'exécution.
+- En local : `python3 scripts/surveillance.py`.
+
+Les tâches programmées de GitHub peuvent avoir quelques minutes de retard. GitHub les désactive aussi après 60 jours sans activité sur le dépôt : il suffit alors de les réactiver dans l'onglet *Actions*.
 
 ## Déploiement (Docker)
 

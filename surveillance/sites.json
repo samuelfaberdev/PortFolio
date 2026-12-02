@@ -1,0 +1,37 @@
+{
+  "_doc": "Sondes de la surveillance (.github/workflows/surveillance.yml). Chaque sonde : name, url, et en option method, headers, body, status (code attendu, 200 par défaut) et contains (texte attendu dans la réponse).",
+  "checks": [
+    { "name": "Portfolio · accueil", "url": "https://samuelfaber.dev/", "headers": { "Accept-Language": "fr-FR" }, "contains": "Samuel" },
+    { "name": "Portfolio · version anglaise", "url": "https://samuelfaber.dev/en", "contains": "lang=\"en\"" },
+    { "name": "Portfolio · anti-spam du formulaire", "url": "https://samuelfaber.dev/api/altcha/challenge", "contains": "signature" },
+    { "name": "Statistiques Umami", "url": "https://stats.samuelfaber.dev/api/heartbeat", "contains": "\"ok\":true" },
+
+    { "name": "Master Shelf · application", "url": "https://mastershelf.samuelfaber.dev/_stcore/health", "contains": "ok" },
+    { "name": "Master Shelf · API", "url": "https://mastershelf.samuelfaber.dev/api/", "contains": "Master Shelf" },
+
+    { "name": "ShortURL · site", "url": "https://smfb.me/" },
+    {
+      "name": "ShortURL · API",
+      "url": "https://smfb.me/api",
+      "method": "POST",
+      "headers": { "Content-Type": "application/json" },
+      "body": "{\"query\":\"{__typename}\"}",
+      "contains": "__typename"
+    },
+
+    { "name": "Inovin · site", "url": "https://inovin.samuelfaber.dev/", "contains": "Inovin" },
+    { "name": "Inovin · API", "url": "https://inovin.samuelfaber.dev/api/glossary", "contains": "wordDefinition" },
+
+    { "name": "JWBook · site", "url": "https://jwbook.samuelfaber.dev/" },
+    { "name": "JWBook · API", "url": "https://jwbook.samuelfaber.dev/api/", "contains": "hello world" },
+
+    { "name": "Green Mobile · site", "url": "https://zagreb.samuelfaber.dev/" },
+    { "name": "Green Mobile · API", "url": "https://zagreb.samuelfaber.dev/api/", "contains": "hello world" },
+
+    { "name": "Choîxteau (Netlify)", "url": "https://choixteau-cq.netlify.app/" },
+    { "name": "AlloAnime (Vercel)", "url": "https://wcs-projet2-allo-anime.vercel.app/" },
+    { "name": "RavenFeed (GitHub Pages)", "url": "https://samuelfaberdev.github.io/WCS-Projet1-RavenFeed/" },
+    { "name": "Cadeau Morgane (GitHub Pages)", "url": "https://samuelfaberdev.github.io/Cadeau-Morgane/" },
+    { "name": "SeaHorse Game (GitHub Pages)", "url": "https://samuelfaberdev.github.io/Seahorse-Game/" }
+  ]
+}

@@ -1,0 +1,86 @@
+name: Surveillance
+
+# Vérifie toutes les 15 minutes que le portfolio, les statistiques et les
+# projets (sites ET API) répondent. En cas de panne, ouvre une issue GitHub
+# (e-mail et notification), la met à jour si la panne évolue, et la ferme
+# toute seule au retour à la normale.
+on:
+  schedule:
+    # Minutes décalées de l'heure pile, où GitHub est le plus chargé
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  # Sur une PR qui modifie la surveillance : vérification seule, sans issue
+  pull_request:
+    paths:
+      - surveillance/**
+      - scripts/surveillance.py
+      - .github/workflows/surveillance.yml
+
+concurrency:
+  group: surveillance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sondes:
+    name: Sites et API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérification des sondes
+        id: sondes
+        run: |
+          set +e
+          python3 scripts/surveillance.py
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat rapport.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Échec sur une PR
+        if: github.event_name == 'pull_request' && steps.sondes.outputs.code != '0'
+        run: exit 1
+
+      - name: Ouverture, mise à jour ou fermeture de l'issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CODE: ${{ steps.sondes.outputs.code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          LABEL="panne-surveillance"
+          gh label create "$LABEL" --color B60205 \
+            --description "Ouverte et fermée automatiquement par la surveillance" 2>/dev/null || true
+          ISSUE=$(gh issue list --label "$LABEL" --state open --limit 1 --json number --jq '.[0].number // empty')
+          # Empreinte des sondes en échec, pour ne commenter que si la panne change
+          STATE=$(python3 -c "import json; print(','.join(sorted(f['name'] for f in json.load(open('echecs.json')))))")
+          NOW=$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')
+
+          if [ "$CODE" != "0" ]; then
+            {
+              echo "<!-- etat: $STATE -->"
+              echo "@${{ github.repository_owner }} une panne a été détectée le $NOW."
+              echo
+              cat rapport.md
+              echo
+              echo "[Détails de la vérification]($RUN_URL). Cette issue sera fermée automatiquement quand tout répondra de nouveau."
+            } > corps.md
+            if [ -z "$ISSUE" ]; then
+              TITLE="🔴 Panne : $(python3 -c "import json; print(', '.join(f['name'] for f in json.load(open('echecs.json'))))")"
+              gh issue create --title "${TITLE:0:250}" --label "$LABEL" --body-file corps.md
+            else
+              OLD=$(gh issue view "$ISSUE" --json body --jq '.body' | sed -n 's/^<!-- etat: \(.*\) -->$/\1/p')
+              if [ "$OLD" != "$STATE" ]; then
+                gh issue edit "$ISSUE" --body-file corps.md
+                gh issue comment "$ISSUE" --body "La panne a évolué ($NOW) : $STATE. [Détails]($RUN_URL)"
+              else
+                echo "Panne inchangée, issue #$ISSUE déjà ouverte : pas de nouvelle notification."
+              fi
+            fi
+          elif [ -n "$ISSUE" ]; then
+            gh issue close "$ISSUE" --comment "✅ Tout répond de nouveau ($NOW). [Détails]($RUN_URL)"
+          fi
