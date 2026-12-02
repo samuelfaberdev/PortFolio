@@ -233,6 +233,7 @@ Toutes les 15 minutes environ, [`.github/workflows/surveillance.yml`](.github/wo
 - Les sondes sont décrites dans [`surveillance/sites.json`](surveillance/sites.json) : adresse, méthode, code attendu et texte attendu dans la réponse. Pour ajouter un projet, il suffit d'y ajouter une sonde.
 - Une sonde en échec est retentée une fois après 20 secondes, pour éviter les fausses alertes.
 - En cas de panne, une **issue** `panne-surveillance` est ouverte, ce qui envoie un e-mail et une notification. Elle est mise à jour si la panne évolue, et **fermée automatiquement** au retour à la normale.
+- **Notifications push (ntfy)** : chaque ouverture, évolution et fin de panne est aussi envoyée sur le téléphone via [ntfy](https://ntfy.sh), sur le canal défini dans le secret `NTFY_TOPIC`. Ce nom fait office de mot de passe : il doit rester introuvable. Pour vérifier que les alertes arrivent : *Actions* → *Surveillance* → *Run workflow* → cocher « Envoyer une notification de test ».
 - Pour lancer une vérification à la main : onglet *Actions* → *Surveillance* → *Run workflow*. Le détail de chaque vérification apparaît dans le résumé de l'exécution.
 - En local : `python3 scripts/surveillance.py`.
 
