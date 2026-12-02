@@ -1,14 +1,20 @@
 name: Surveillance
 
 # Vérifie toutes les 15 minutes que le portfolio, les statistiques et les
-# projets (sites ET API) répondent. En cas de panne, ouvre une issue GitHub
-# (e-mail et notification), la met à jour si la panne évolue, et la ferme
-# toute seule au retour à la normale.
+# projets (sites ET API) répondent. En cas de panne, ouvre une issue GitHub,
+# la met à jour si la panne évolue, et la ferme toute seule au retour à la
+# normale. Chaque étape est aussi envoyée en notification push sur le
+# téléphone via ntfy (secret NTFY_TOPIC).
 on:
   schedule:
     # Minutes décalées de l'heure pile, où GitHub est le plus chargé
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
+    inputs:
+      test_ntfy:
+        description: "Envoyer une notification de test sur le téléphone (ntfy)"
+        type: boolean
+        default: false
   # Sur une PR qui modifie la surveillance : vérification seule, sans issue
   pull_request:
     paths:
@@ -31,6 +37,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
+      - name: Notification de test
+        if: github.event_name == 'workflow_dispatch' && inputs.test_ntfy
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then
+            echo "::error::Le secret NTFY_TOPIC n'est pas défini dans le dépôt."; exit 1
+          fi
+          jq -n --arg topic "$NTFY_TOPIC" '{topic: $topic, title: "Test de la surveillance",
+            message: "Les alertes de samuelfaber.dev arrivent bien sur ce téléphone.",
+            tags: ["white_check_mark"]}' \
+            | curl -fsS -X POST -H "Content-Type: application/json" --data-binary @- https://ntfy.sh/ >/dev/null
+          echo "Notification de test envoyée."
 
       - name: Vérification des sondes
         id: sondes
@@ -60,10 +80,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           CODE: ${{ steps.sondes.outputs.code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           LABEL="panne-surveillance"
+          # Notification push sur le téléphone (ntfy). Ne bloque jamais la
+          # surveillance : un échec d'envoi n'est qu'un avertissement.
+          notifier() { # notifier <titre> <message> <priorité 1-5> <étiquette> <lien>
+            [ -n "$NTFY_TOPIC" ] || return 0
+            jq -n --arg topic "$NTFY_TOPIC" --arg title "$1" --arg message "$2" \
+              --argjson priority "$3" --arg tag "$4" --arg click "$5" \
+              '{topic: $topic, title: $title, message: $message, priority: $priority, tags: [$tag], click: $click}' \
+              | curl -fsS -X POST -H "Content-Type: application/json" --data-binary @- https://ntfy.sh/ >/dev/null \
+              || echo "::warning::Notification ntfy non envoyée"
+          }
+          ISSUE_URL() { echo "${{ github.server_url }}/$GH_REPO/issues/$1"; }
+          NAMES=$(python3 -c "import json; print(', '.join(f['name'] for f in json.load(open('echecs.json'))))")
           gh label create "$LABEL" --color B60205 \
             --description "Ouverte et fermée automatiquement par la surveillance" 2>/dev/null || true
           mkdir -p .surveillance
@@ -90,14 +123,16 @@ jobs:
               echo "[Détails de la vérification]($RUN_URL). Cette issue sera fermée automatiquement quand tout répondra de nouveau."
             } > corps.md
             if [ -z "$ISSUE" ]; then
-              TITLE="🔴 Panne : $(python3 -c "import json; print(', '.join(f['name'] for f in json.load(open('echecs.json'))))")"
+              TITLE="🔴 Panne : $NAMES"
               URL=$(gh issue create --title "${TITLE:0:250}" --label "$LABEL" --body-file corps.md)
               echo "${URL##*/}" > .surveillance/issue
+              notifier "🔴 Panne détectée" "$NAMES" 5 rotating_light "$URL"
             else
               OLD=$(gh issue view "$ISSUE" --json body --jq '.body' | sed -n 's/^<!-- etat: \(.*\) -->$/\1/p')
               if [ "$OLD" != "$STATE" ]; then
                 gh issue edit "$ISSUE" --body-file corps.md
                 gh issue comment "$ISSUE" --body "La panne a évolué ($NOW) : $STATE. [Détails]($RUN_URL)"
+                notifier "🟠 La panne a évolué" "En panne : $NAMES" 4 warning "$(ISSUE_URL "$ISSUE")"
               else
                 echo "Panne inchangée, issue #$ISSUE déjà ouverte : pas de nouvelle notification."
               fi
@@ -105,6 +140,7 @@ jobs:
             fi
           elif [ -n "$ISSUE" ]; then
             gh issue close "$ISSUE" --comment "✅ Tout répond de nouveau ($NOW). [Détails]($RUN_URL)"
+            notifier "✅ Tout répond de nouveau" "Fin de la panne ($NOW)." 3 white_check_mark "$(ISSUE_URL "$ISSUE")"
             rm -f .surveillance/issue
           fi
           touch .surveillance/.garde # le dossier doit exister pour le cache
