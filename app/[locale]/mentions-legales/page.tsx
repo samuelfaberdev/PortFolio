@@ -24,6 +24,9 @@ export function generateMetadata({ params: { locale } }: Props): Metadata {
   return {
     ...META[lang],
     alternates: alternatesFor("/mentions-legales", lang),
+    // Page utile aux visiteurs, mais sans intérêt dans les résultats Google :
+    // retirée de l'index, liens toujours suivis.
+    robots: { index: false, follow: true },
   };
 }
 
