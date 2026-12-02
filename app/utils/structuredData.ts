@@ -39,8 +39,7 @@ export function homeStructuredData(locale: Locale) {
         description: t.description,
         address: {
           "@type": "PostalAddress",
-          addressLocality: "Saint-Nazaire",
-          addressRegion: "Pays de la Loire",
+          addressRegion: "Loire-Atlantique",
           addressCountry: "FR",
         },
         sameAs: [
