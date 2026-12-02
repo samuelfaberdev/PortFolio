@@ -3,11 +3,9 @@ import { alternatesFor, localizedPath } from "@/i18n/metadata";
 import { routing } from "@/i18n/routing";
 
 const SITE_URL = "https://samuelfaber.dev";
-// La page /game est un easter egg : volontairement absente du plan du site
-const PAGES = [
-  { path: "/", priority: 1 },
-  { path: "/mentions-legales", priority: 0.3 },
-];
+// Seules les pages à faire apparaître dans Google. Les mentions légales et
+// la page de l'easter egg (/game) sont en noindex : elles n'y figurent pas.
+const PAGES = [{ path: "/", priority: 1 }];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return PAGES.flatMap(({ path, priority }) =>
