@@ -44,6 +44,17 @@ jobs:
         if: github.event_name == 'pull_request' && steps.sondes.outputs.code != '0'
         run: exit 1
 
+      # Numéro de l'issue de panne ouverte, mémorisé d'une exécution à l'autre.
+      # La liste des issues de GitHub se met à jour avec un délai : s'y fier
+      # seule créait des doublons pendant une panne.
+      - name: Récupération de l'état précédent
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: .surveillance
+          key: surveillance-etat-${{ github.run_id }}
+          restore-keys: surveillance-etat-
+
       - name: Ouverture, mise à jour ou fermeture de l'issue
         if: github.event_name != 'pull_request'
         env:
@@ -55,7 +66,16 @@ jobs:
           LABEL="panne-surveillance"
           gh label create "$LABEL" --color B60205 \
             --description "Ouverte et fermée automatiquement par la surveillance" 2>/dev/null || true
-          ISSUE=$(gh issue list --label "$LABEL" --state open --limit 1 --json number --jq '.[0].number // empty')
+          mkdir -p .surveillance
+          # 1. Issue mémorisée, vérifiée directement (lecture fiable)
+          ISSUE=$(cat .surveillance/issue 2>/dev/null || true)
+          if [ -n "$ISSUE" ] && [ "$(gh api "repos/$GH_REPO/issues/$ISSUE" --jq .state 2>/dev/null)" != "open" ]; then
+            ISSUE=""
+          fi
+          # 2. Sinon, recherche dans la liste (peut avoir du retard)
+          if [ -z "$ISSUE" ]; then
+            ISSUE=$(gh issue list --label "$LABEL" --state open --limit 1 --json number --jq '.[0].number // empty')
+          fi
           # Empreinte des sondes en échec, pour ne commenter que si la panne change
           STATE=$(python3 -c "import json; print(','.join(sorted(f['name'] for f in json.load(open('echecs.json')))))")
           NOW=$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')
@@ -71,7 +91,8 @@ jobs:
             } > corps.md
             if [ -z "$ISSUE" ]; then
               TITLE="🔴 Panne : $(python3 -c "import json; print(', '.join(f['name'] for f in json.load(open('echecs.json'))))")"
-              gh issue create --title "${TITLE:0:250}" --label "$LABEL" --body-file corps.md
+              URL=$(gh issue create --title "${TITLE:0:250}" --label "$LABEL" --body-file corps.md)
+              echo "${URL##*/}" > .surveillance/issue
             else
               OLD=$(gh issue view "$ISSUE" --json body --jq '.body' | sed -n 's/^<!-- etat: \(.*\) -->$/\1/p')
               if [ "$OLD" != "$STATE" ]; then
@@ -80,7 +101,17 @@ jobs:
               else
                 echo "Panne inchangée, issue #$ISSUE déjà ouverte : pas de nouvelle notification."
               fi
+              echo "$ISSUE" > .surveillance/issue
             fi
           elif [ -n "$ISSUE" ]; then
             gh issue close "$ISSUE" --comment "✅ Tout répond de nouveau ($NOW). [Détails]($RUN_URL)"
+            rm -f .surveillance/issue
           fi
+          touch .surveillance/.garde # le dossier doit exister pour le cache
+
+      - name: Mémorisation de l'état
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: .surveillance
+          key: surveillance-etat-${{ github.run_id }}
