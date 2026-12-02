@@ -1,7 +1,6 @@
 {
   "_doc": "Sondes de la surveillance (.github/workflows/surveillance.yml). Chaque sonde : name, url, et en option method, headers, body, status (code attendu, 200 par défaut) et contains (texte attendu dans la réponse).",
   "checks": [
-    { "name": "TEST · sonde volontairement en panne", "url": "https://samuelfaber.dev/test-alerte-surveillance", "contains": "jamais" },
     { "name": "Portfolio · accueil", "url": "https://samuelfaber.dev/", "headers": { "Accept-Language": "fr-FR" }, "contains": "Samuel" },
     { "name": "Portfolio · version anglaise", "url": "https://samuelfaber.dev/en", "contains": "lang=\"en\"" },
     { "name": "Portfolio · anti-spam du formulaire", "url": "https://samuelfaber.dev/api/altcha/challenge", "contains": "signature" },
