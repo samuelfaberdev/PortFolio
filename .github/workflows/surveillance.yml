@@ -6,6 +6,10 @@ name: Surveillance
 # normale. Chaque étape est aussi envoyée en notification push sur le
 # téléphone via ntfy (secret NTFY_TOPIC).
 on:
+  # Déclencheur principal : cron-job.org appelle l'API GitHub toutes les
+  # 15 minutes (workflow_dispatch). Les tâches programmées de GitHub sont trop
+  # irrégulières (parfois plusieurs heures de retard) : elles ne servent plus
+  # que de filet de sécurité si cron-job.org s'arrête.
   schedule:
     # Minutes décalées de l'heure pile, où GitHub est le plus chargé
     - cron: "7,22,37,52 * * * *"
