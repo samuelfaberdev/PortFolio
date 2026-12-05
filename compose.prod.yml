@@ -14,7 +14,7 @@ services:
       ALTCHA_SECRET: ${ALTCHA_SECRET:-}
     restart: always
     ports:
-      - 8000:3000
+      - "127.0.0.1:8000:3000"
     volumes:
       # Conserve le compteur de l'easter egg entre deux redéploiements
       - portfolio-data:/app/data
