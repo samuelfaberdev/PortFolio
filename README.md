@@ -237,7 +237,23 @@ Toutes les 15 minutes environ, [`.github/workflows/surveillance.yml`](.github/wo
 - Pour lancer une vérification à la main : onglet *Actions* → *Surveillance* → *Run workflow*. Le détail de chaque vérification apparaît dans le résumé de l'exécution.
 - En local : `python3 scripts/surveillance.py`.
 
-Les tâches programmées de GitHub peuvent avoir quelques minutes de retard. GitHub les désactive aussi après 60 jours sans activité sur le dépôt : il suffit alors de les réactiver dans l'onglet *Actions*.
+### Déclenchement toutes les 15 minutes (cron-job.org)
+
+Les tâches programmées de GitHub Actions sont trop irrégulières pour une surveillance. Du 3 au 5 décembre 2026, GitHub n'a lancé que 5 exécutions en 63 heures, au lieu d'environ 250. La surveillance est donc déclenchée **depuis l'extérieur** : [cron-job.org](https://cron-job.org) appelle l'API GitHub toutes les 15 minutes. La tâche programmée de GitHub reste en place comme filet de sécurité.
+
+Configuration de la tâche cron-job.org :
+
+| Réglage | Valeur |
+| --- | --- |
+| URL | `https://api.github.com/repos/samuelfaberdev/PortFolio/actions/workflows/surveillance.yml/dispatches` |
+| Méthode | `POST` |
+| Corps | `{"ref":"main"}` |
+| En-têtes | `Authorization: Bearer <jeton>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json` |
+| Réponse attendue | `204 No Content` |
+
+Le jeton est un *fine-grained personal access token* limité au dépôt `PortFolio`, avec la seule permission **Actions : lecture et écriture**. Il permet de lancer des workflows, mais pas de lire ni de modifier le code. À son expiration, cron-job.org reçoit une erreur 401 et prévient par e-mail : il suffit alors de créer un nouveau jeton et de le remplacer dans la tâche.
+
+GitHub désactive les tâches programmées après 60 jours sans activité sur le dépôt. Le déclenchement par cron-job.org n'est pas concerné.
 
 ## Déploiement (Docker)
 
