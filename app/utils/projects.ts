@@ -214,17 +214,17 @@ export const PROJECTS: Project[] = [
       en: "Personal project · Fitbit",
     },
     description: {
-      fr: "Cadran de montre aux couleurs pirates pour Fitbit Versa 3 et Sense, publié sur la galerie officielle Fitbit.",
-      en: "Pirate-themed watch face for Fitbit Versa 3 and Sense, published in the official Fitbit gallery.",
+      fr: "Cadran de montre aux couleurs pirates pour Fitbit Versa 3 et Sense, publié sur la galerie officielle Fitbit, aujourd'hui fermée.",
+      en: "Pirate-themed watch face for Fitbit Versa 3 and Sense, published in the official Fitbit gallery, which has since closed.",
     },
     stack: ["Fitbit SDK", "JavaScript", "SVG"],
     emoji: "🏴‍☠️",
     image: "/images/projets/jolly-roger-clock.webp",
-    demo: {
-      url: "https://gallery.fitbit.com/details/1026b2bc-b743-4617-aa94-31aa36aaa055",
+    // La galerie Fitbit n'est plus disponible : badge non cliquable
+    unavailable: {
       label: {
-        fr: "Installer",
-        en: "Install",
+        fr: "Galerie Fitbit fermée",
+        en: "Fitbit gallery closed",
       },
     },
     repo: "https://github.com/samuelfaberdev/Jolly-Roger-Clock-Fitbit-OS5",
