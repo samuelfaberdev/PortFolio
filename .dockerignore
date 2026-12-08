@@ -1,0 +1,16 @@
+# Fichiers exclus du contexte de build Docker.
+# Les secrets ne doivent jamais atteindre le build : Next.js recopie un .env
+# présent à la racine dans .next/standalone, qui est copié dans l'image finale.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.sample
+!**/.env.sample
+*.pem
+
+# Inutiles au build (reconstruits dans l'image ou propres au poste)
+.git
+node_modules
+.next
+data

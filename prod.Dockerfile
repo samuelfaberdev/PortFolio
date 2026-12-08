@@ -22,13 +22,12 @@ COPY tsconfig.json .
 COPY tailwind.config.ts .
 COPY postcss.config.mjs .
 
-# Environment variables must be present at build time
-# https://github.com/vercel/next.js/discussions/14030
-ARG RESEND_EMAIL
-ENV RESEND_EMAIL=${RESEND_EMAIL}
-ARG RESEND_API_KEY
-ENV RESEND_API_KEY=${RESEND_API_KEY}
-# Statistiques Umami (facultatif, intégré au build)
+# Les secrets (RESEND_*, ALTCHA_SECRET) ne sont PAS fournis au build : ils ne
+# sont lus qu'à l'exécution, et Docker Compose les injecte au démarrage du
+# conteneur. Ils n'apparaissent donc ni dans les couches ni dans les
+# métadonnées de l'image.
+# Statistiques Umami (facultatif) : valeurs PUBLIQUES, intégrées au code
+# envoyé au navigateur au moment du build (préfixe NEXT_PUBLIC_)
 ARG NEXT_PUBLIC_UMAMI_URL
 ENV NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL}
 ARG NEXT_PUBLIC_UMAMI_WEBSITE_ID
@@ -65,11 +64,8 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Environment variables must be redefined at run time
-ARG RESEND_EMAIL
-ENV RESEND_EMAIL=${RESEND_EMAIL}
-ARG RESEND_API_KEY
-ENV RESEND_API_KEY=${RESEND_API_KEY}
+# RESEND_EMAIL, RESEND_API_KEY et ALTCHA_SECRET sont fournis au démarrage par
+# Docker Compose (section environment de compose.prod.yml).
 
 # Uncomment the following line to disable telemetry at run time
 # ENV NEXT_TELEMETRY_DISABLED 1
