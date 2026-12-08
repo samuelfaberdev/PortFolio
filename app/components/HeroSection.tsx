@@ -58,7 +58,12 @@ export default function HeroSection() {
             {t("subtitle")}
           </p>
         </div>
-        <p className="self-start rounded-full px-3 py-1 text-sm font-semibold bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400">
+        {/* Pastille neutre + point vert : le signal « disponible » habituel */}
+        <p className="self-start inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold bg-neutral-100 text-neutral-800 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:border-neutral-700">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full bg-green-500 ring-[3px] ring-green-500/25"
+          />
           {t("availability")}
         </p>
         <p>{t("intro")}</p>
