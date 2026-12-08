@@ -55,8 +55,35 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # Leurre : un faux .env avec des valeurs sentinelles (jamais de vrais
+      # secrets) est placé dans le contexte de build, comme le .env du serveur.
+      # .dockerignore doit l'écarter ; le contrôle après le build le vérifie.
+      - name: Leurre .env dans le contexte de build
+        shell: bash
+        run: |
+          printf '%s\n' \
+            'RESEND_API_KEY=SENTINELLE_CI_RESEND_KEY' \
+            'RESEND_EMAIL=SENTINELLE_CI_RESEND_EMAIL@example.com' \
+            'ALTCHA_SECRET=SENTINELLE_CI_ALTCHA' > .env
+
+      # Le leurre est dans le dossier du contexte (context: . ci-dessous, et
+      # non le contexte Git distant). On vérifie avec BuildKit ce que le
+      # contexte transmis contient réellement après application de .dockerignore.
+      - name: Contexte de build filtré par .dockerignore
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .env || { echo "❌ Leurre .env absent du dossier du contexte"; exit 1; }
+          printf 'FROM scratch\nCOPY . /\n' \
+            | docker buildx build --quiet -f - --output type=local,dest=/tmp/contexte .
+          test -f /tmp/contexte/package.json || { echo "❌ Contexte exporté incomplet"; exit 1; }
+          test ! -e /tmp/contexte/.env || { echo "❌ .env présent dans le contexte de build"; exit 1; }
+          test -f /tmp/contexte/.env.sample || { echo "❌ .env.sample absent du contexte"; exit 1; }
+          echo "✅ Contexte de build : .env exclu, .env.sample conservé"
+
       # Construit l'image exactement comme sur le serveur (prod.Dockerfile).
-      # Les secrets sont factices : aucun e-mail n'est envoyé pendant les tests.
+      # Aucun secret n'est passé au build : comme en production, ils ne sont
+      # fournis qu'au démarrage du conteneur.
       - name: Build de l'image
         uses: docker/build-push-action@v6
         with:
@@ -64,16 +91,63 @@ jobs:
           file: prod.Dockerfile
           load: true
           tags: portfolio:ci
-          build-args: |
-            RESEND_EMAIL=ci@example.com
-            RESEND_API_KEY=re_ci_factice
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # SEC-03 : contrôles ciblés, sans garantie d'exhaustivité.
+      # 1. Métadonnées : aucune variable RESEND/ALTCHA dans Config.Env ni dans
+      #    les instructions des couches (docker history).
+      # 2. Fichiers de l'image finale (docker export) : aucune valeur sentinelle
+      #    du leurre .env. Ne couvre ni le cache de build ni les couches de
+      #    l'étape intermédiaire, qui ne sont pas livrées dans l'image.
+      # shell: bash active pipefail ; chaque grep distingue correspondance (0),
+      # absence (1) et erreur (2 ou plus, fatale).
+      - name: Absence de secrets dans l'image
+        shell: bash
+        run: |
+          set -euo pipefail
+          # recherche <options grep...> : 0 trouvé, 1 absent, sinon arrêt en erreur
+          recherche() {
+            local rc=0
+            grep "$@" || rc=$?
+            if [ "$rc" -gt 1 ]; then echo "❌ Erreur d'exécution : grep $*"; exit 1; fi
+            return "$rc"
+          }
+          FAILED=0
+          docker image inspect portfolio:ci --format '{{json .Config.Env}}' > /tmp/image-env.json
+          docker history --no-trunc --format '{{.CreatedBy}}' portfolio:ci > /tmp/image-historique.txt
+          for nom in RESEND ALTCHA; do
+            if recherche -q -- "$nom" /tmp/image-env.json; then
+              echo "❌ $nom dans les variables d'environnement de l'image"; FAILED=1
+            fi
+            if recherche -q -- "$nom" /tmp/image-historique.txt; then
+              echo "❌ $nom dans l'historique des couches"; FAILED=1
+            fi
+          done
+          cid=$(docker create portfolio:ci)
+          docker export -o /tmp/image.tar "$cid"
+          docker rm "$cid" > /dev/null
+          tar -tf /tmp/image.tar > /tmp/image-fichiers.txt
+          # Garde-fou : l'export doit bien contenir l'application
+          if ! recherche -qx 'app/server.js' /tmp/image-fichiers.txt; then
+            echo "❌ Export de l'image incomplet"; exit 1
+          fi
+          if recherche -a -q 'SENTINELLE_CI_' /tmp/image.tar; then
+            echo "❌ Une valeur sentinelle du leurre .env se retrouve dans les fichiers de l'image"; FAILED=1
+          fi
+          rm -f /tmp/image.tar .env
+          [ "$FAILED" = 0 ] || exit 1
+          echo "✅ Contrôles réussis : aucune variable RESEND/ALTCHA dans Config.Env ni docker history ;"
+          echo "   aucune valeur sentinelle du leurre .env dans les fichiers de l'image finale."
+          echo "   Non couverts : cache de build, couches intermédiaires, secrets transformés ou encodés."
+
       - name: Démarrage du conteneur
         run: |
+          # Secrets factices : aucun e-mail n'est envoyé pendant les tests
           docker run -d --name portfolio -p 3000:3000 \
-            -e ALTCHA_SECRET=secret-factice-ci portfolio:ci
+            -e ALTCHA_SECRET=secret-factice-ci \
+            -e RESEND_EMAIL=ci@example.com \
+            -e RESEND_API_KEY=re_ci_factice portfolio:ci
           # Attend que le serveur réponde (30 s maximum)
           for _ in $(seq 1 30); do
             curl -s -o /dev/null http://localhost:3000/en && exit 0
@@ -98,6 +172,11 @@ jobs:
           check "Legal notice"                   200 /en/mentions-legales
           check "Page cachée"                    200 /game
           check "Page inexistante"               404 /page-inexistante
+          # BUG-01 : un segment de langue invalide doit donner 404, jamais 500
+          check "Langue invalide (.php)"         404 /x.php
+          check "Langue invalide (.txt)"         404 /fr.txt
+          check "Langue invalide (.png)"         404 /favicon.png
+          check "Page invalide en anglais"       404 /en/x.php
           check "Défi anti-spam ALTCHA"          200 /api/altcha/challenge
           check "Plan du site"                   200 /sitemap.xml
           check "CV"                             200 /cv/CV_Samuel_Faber.pdf
