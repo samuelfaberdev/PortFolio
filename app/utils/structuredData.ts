@@ -1,4 +1,5 @@
-import type { Locale } from "@/i18n/routing";
+import { hasLocale } from "next-intl";
+import { routing } from "@/i18n/routing";
 
 const SITE_URL = "https://samuelfaber.dev";
 
@@ -21,8 +22,12 @@ const TEXTS = {
  * Données structurées (JSON-LD, schema.org) de la page d'accueil : elles
  * décrivent à Google qui est Samuel Faber et quels profils lui appartiennent.
  * Vérifiables avec https://search.google.com/test/rich-results
+ *
+ * Renvoie `null` pour une langue non prise en charge (protection défensive :
+ * les pages valident déjà la langue avec `assertLocale`).
  */
-export function homeStructuredData(locale: Locale) {
+export function homeStructuredData(locale: string) {
+  if (!hasLocale(routing.locales, locale)) return null;
   const t = TEXTS[locale];
   const pageUrl = locale === "fr" ? `${SITE_URL}/` : `${SITE_URL}/en`;
 

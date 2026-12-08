@@ -5,13 +5,15 @@ services:
       context: .
       dockerfile: prod.Dockerfile
       args:
-        RESEND_EMAIL: ${RESEND_EMAIL}
-        RESEND_API_KEY: ${RESEND_API_KEY}
+        # Valeurs publiques uniquement : elles sont intégrées au build
         NEXT_PUBLIC_UMAMI_URL: ${NEXT_PUBLIC_UMAMI_URL:-}
         NEXT_PUBLIC_UMAMI_WEBSITE_ID: ${NEXT_PUBLIC_UMAMI_WEBSITE_ID:-}
     environment:
-      # Secret ALTCHA : fourni au démarrage uniquement, jamais intégré à l'image
+      # Secrets fournis au démarrage uniquement, jamais intégrés à l'image.
+      # Valeurs lues dans le fichier .env placé à côté de ce fichier.
       ALTCHA_SECRET: ${ALTCHA_SECRET:-}
+      RESEND_EMAIL: ${RESEND_EMAIL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
     restart: always
     ports:
       - "127.0.0.1:8000:3000"

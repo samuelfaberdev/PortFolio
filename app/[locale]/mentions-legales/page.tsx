@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
+import { assertLocale } from "@/i18n/assertLocale";
 import { alternatesFor } from "@/i18n/metadata";
 import LegalEn from "./content-en";
 import LegalFr from "./content-fr";
@@ -20,7 +21,7 @@ const META = {
 type Props = { params: { locale: string } };
 
 export function generateMetadata({ params: { locale } }: Props): Metadata {
-  const lang = locale === "en" ? "en" : "fr";
+  const lang = assertLocale(locale);
   return {
     ...META[lang],
     alternates: alternatesFor("/mentions-legales", lang),
@@ -31,10 +32,11 @@ export function generateMetadata({ params: { locale } }: Props): Metadata {
 }
 
 export default function MentionsLegales({ params: { locale } }: Props) {
-  setRequestLocale(locale);
+  const lang = assertLocale(locale);
+  setRequestLocale(lang);
   return (
     <main className="w-full max-w-3xl p-4 flex flex-col gap-10 leading-relaxed">
-      {locale === "en" ? <LegalEn /> : <LegalFr />}
+      {lang === "en" ? <LegalEn /> : <LegalFr />}
     </main>
   );
 }

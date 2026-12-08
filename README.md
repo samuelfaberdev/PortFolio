@@ -73,13 +73,17 @@ Elles sont listées dans [`.env.sample`](.env.sample).
 | Variable                       | Rôle                                                                                                                                                  |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `RESEND_EMAIL`                 | Adresse qui **reçoit** les messages du formulaire de contact                                                                                          |
-| `RESEND_API_KEY`               | Clé API [Resend](https://resend.com/api-keys)                                                                                                         |
+| `RESEND_API_KEY`               | Clé API [Resend](https://resend.com/api-keys). Secret : fourni au démarrage du conteneur seulement, jamais intégré à l'image (voir ci-dessous)        |
 | `ALTCHA_SECRET`                | Secret de la protection anti-spam ALTCHA, à générer avec `openssl rand -hex 32`. Fourni au démarrage du conteneur seulement, jamais intégré à l'image |
 | `DATA_DIR`                     | Facultatif. Dossier du compteur de l'easter egg (par défaut `./data`, `/app/data` dans Docker)                                                        |
 | `NEXT_PUBLIC_UMAMI_URL`        | Facultatif. Adresse de l'instance Umami, ex. `https://stats.samuelfaber.dev`                                                                          |
 | `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | Facultatif. Identifiant du site dans Umami. Sans ces deux variables, aucun suivi                                                                      |
 
 Sans ces variables, le site s'affiche normalement, mais l'envoi du formulaire échoue. En local, n'importe quelle valeur suffit pour `ALTCHA_SECRET`.
+
+En production, `RESEND_EMAIL`, `RESEND_API_KEY` et `ALTCHA_SECRET` sont lus dans le fichier `.env` du serveur et **injectés au démarrage du conteneur** (section `environment` de `compose.prod.yml`). Ils ne sont jamais passés au build, et le fichier `.dockerignore` écarte les fichiers `.env` du contexte de build (Next.js recopierait sinon un `.env` dans l'image). Seules les variables `NEXT_PUBLIC_UMAMI_*`, publiques par nature, sont intégrées au build.
+
+À chaque PR, la CI vérifie que l'image ne contient pas ces secrets : aucune variable `RESEND`/`ALTCHA` dans ses métadonnées (`docker image inspect`, `docker history`), et aucune des valeurs factices d'un faux `.env` placé dans le contexte de build dans les fichiers de l'image finale (`docker export`). Ce contrôle ne porte ni sur le cache de build ni sur les couches intermédiaires, qui ne sont pas livrées dans l'image.
 
 ## Formulaire de contact
 
@@ -216,13 +220,13 @@ restrict,command="cd /root/apps/portfolio && git pull --ff-only -q && exec bash 
 
 Secrets de l'environnement GitHub `production` (*Settings* → *Environments*) :
 
-| Secret            | Contenu                                                     |
-| ----------------- | ----------------------------------------------------------- |
-| `VPS_HOST`        | Adresse IP du serveur                                       |
-| `VPS_USER`        | Utilisateur SSH (`root`)                                    |
-| `VPS_PORT`        | Port SSH, facultatif (22 par défaut)                        |
-| `VPS_SSH_KEY`     | Clé privée dédiée au déploiement                            |
-| `VPS_KNOWN_HOSTS` | Empreinte du serveur (sortie de `ssh-keyscan`)              |
+| Secret            | Contenu                                        |
+| ----------------- | ---------------------------------------------- |
+| `VPS_HOST`        | Adresse IP du serveur                          |
+| `VPS_USER`        | Utilisateur SSH (`root`)                       |
+| `VPS_PORT`        | Port SSH, facultatif (22 par défaut)           |
+| `VPS_SSH_KEY`     | Clé privée dédiée au déploiement               |
+| `VPS_KNOWN_HOSTS` | Empreinte du serveur (sortie de `ssh-keyscan`) |
 
 Pour déployer à la main : `bash /root/apps/portfolio/scripts/deploy.sh`.
 
@@ -243,13 +247,13 @@ Les tâches programmées de GitHub Actions sont trop irrégulières pour une sur
 
 Configuration de la tâche cron-job.org :
 
-| Réglage | Valeur |
-| --- | --- |
-| URL | `https://api.github.com/repos/samuelfaberdev/PortFolio/actions/workflows/surveillance.yml/dispatches` |
-| Méthode | `POST` |
-| Corps | `{"ref":"main"}` |
-| En-têtes | `Authorization: Bearer <jeton>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json` |
-| Réponse attendue | `204 No Content` |
+| Réglage          | Valeur                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| URL              | `https://api.github.com/repos/samuelfaberdev/PortFolio/actions/workflows/surveillance.yml/dispatches`                                        |
+| Méthode          | `POST`                                                                                                                                       |
+| Corps            | `{"ref":"main"}`                                                                                                                             |
+| En-têtes         | `Authorization: Bearer <jeton>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json` |
+| Réponse attendue | `204 No Content`                                                                                                                             |
 
 Le jeton est un *fine-grained personal access token* limité au dépôt `PortFolio`, avec la seule permission **Actions : lecture et écriture**. Il permet de lancer des workflows, mais pas de lire ni de modifier le code. À son expiration, cron-job.org reçoit une erreur 401 et prévient par e-mail : il suffit alors de créer un nouveau jeton et de le remplacer dans la tâche.
 
