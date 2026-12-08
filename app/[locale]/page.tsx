@@ -1,5 +1,5 @@
 import { setRequestLocale } from "next-intl/server";
-import type { Locale } from "@/i18n/routing";
+import { assertLocale } from "@/i18n/assertLocale";
 import { homeStructuredData, toJsonLd } from "../utils/structuredData";
 import AboutSection from "../components/AboutSection";
 import ContactSection from "../components/ContactSection";
@@ -13,15 +13,17 @@ export default function Home({
 }: {
   params: { locale: string };
 }) {
-  setRequestLocale(locale);
+  const validLocale = assertLocale(locale);
+  setRequestLocale(validLocale);
+  const structuredData = homeStructuredData(validLocale);
   return (
     <main className="animate-fade-up flex flex-col gap-8">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: toJsonLd(homeStructuredData(locale as Locale)),
-        }}
-      />
+      {structuredData && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
+        />
+      )}
       <HeroSection />
       <AboutSection />
       <ProjectsSection />
