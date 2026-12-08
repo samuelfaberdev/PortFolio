@@ -29,8 +29,6 @@ echo "==> Vérification"
 for _ in $(seq 1 30); do
   if curl -fsS -o /dev/null -H "Accept-Language: fr-FR" "$HEALTH_URL"; then
     echo "✅ Site en ligne"
-    # Supprime les anciennes images devenues inutiles
-    docker image prune -f >/dev/null
     exit 0
   fi
   sleep 2
