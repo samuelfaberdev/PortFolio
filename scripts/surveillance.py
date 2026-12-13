@@ -12,15 +12,47 @@ tout répond, 1 sinon.
 import argparse
 import json
 import os
+import socket
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlparse
 
 TIMEOUT = 20  # secondes par requête
 RETRY_DELAY = int(os.environ.get("SURVEILLANCE_RETRY_DELAY", "20"))  # secondes avant la seconde tentative
 USER_AGENT = "samuelfaber.dev-surveillance (+https://github.com/samuelfaberdev/PortFolio)"
+# Service qui renvoie l'IP publique de la machine qui exécute les sondes
+IP_SERVICE = "https://checkip.amazonaws.com"
+
+
+def describe_error(error: Exception) -> str:
+    """Message lisible pour une erreur réseau (sans chevrons, qui seraient
+    pris pour une balise HTML dans le rapport Markdown)."""
+    reason = getattr(error, "reason", error)  # URLError enveloppe la vraie cause
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        phase = "connexion" if isinstance(error, urllib.error.URLError) else "réponse"
+        return f"délai de {phase} dépassé ({TIMEOUT} s)"
+    if isinstance(reason, str):
+        return f"injoignable ({reason or 'sans détail'})"
+    return f"injoignable ({type(reason).__name__}: {reason})"
+
+
+def resolve(url: str) -> str:
+    """Adresse IP visée par une sonde (« ? » si le DNS ne répond pas)."""
+    try:
+        return socket.getaddrinfo(urlparse(url).hostname, 443, type=socket.SOCK_STREAM)[0][4][0]
+    except OSError:
+        return "?"
+
+
+def runner_ip() -> str:
+    try:
+        with urllib.request.urlopen(IP_SERVICE, timeout=5) as response:
+            return response.read(100).decode().strip()
+    except (OSError, ValueError):  # réseau, délai, réponse illisible
+        return "inconnue"
 
 
 def probe(check: dict) -> tuple[bool, str, float]:
@@ -41,7 +73,7 @@ def probe(check: dict) -> tuple[bool, str, float]:
     except urllib.error.HTTPError as error:  # 4xx / 5xx
         status, text = error.code, error.read(2_000).decode("utf-8", "replace")
     except Exception as error:  # DNS, délai dépassé, TLS…
-        return False, f"injoignable ({type(error).__name__}: {error})", time.monotonic() - start
+        return False, describe_error(error), time.monotonic() - start
     duration = time.monotonic() - start
 
     if status != expected_status:
@@ -56,7 +88,32 @@ def run(check: dict) -> dict:
     if not ok:
         time.sleep(RETRY_DELAY)
         ok, detail, duration = probe(check)
-    return {"name": check["name"], "url": check["url"], "ok": ok, "detail": detail, "ms": round(duration * 1000)}
+    return {
+        "name": check["name"],
+        "url": check["url"],
+        "ip": resolve(check["url"]),
+        "ok": ok,
+        "detail": detail,
+        "ms": round(duration * 1000),
+    }
+
+
+def diagnosis(results: list[dict], source_ip: str) -> str:
+    """Si toutes les sondes vers une même IP échouent alors que les autres
+    répondent, la panne vient soit du serveur, soit du chemin réseau entre la
+    machine de GitHub et ce serveur (pare-feu, filtrage d'IP)."""
+    by_ip: dict[str, list[dict]] = {}
+    for r in results:
+        by_ip.setdefault(r["ip"], []).append(r)
+    notes = []
+    for ip, group in by_ip.items():
+        others_ok = any(r["ok"] for r in results if r["ip"] != ip)
+        if ip != "?" and len(group) > 1 and others_ok and not any(r["ok"] for r in group):
+            notes.append(
+                f"⚠️ Les {len(group)} sondes vers {ip} échouent toutes, les autres répondent : "
+                f"serveur hors ligne ou connexion bloquée depuis l'IP {source_ip} de la machine de GitHub."
+            )
+    return "\n\n".join(notes)
 
 
 def main() -> int:
@@ -67,15 +124,16 @@ def main() -> int:
     args = parser.parse_args()
 
     checks = json.loads(Path(args.config).read_text(encoding="utf-8"))["checks"]
+    source_ip = runner_ip()
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(run, checks))
 
     failures = [r for r in results if not r["ok"]]
     lines = [
-        "| | Sonde | Résultat | Temps |",
-        "|---|---|---|---|",
+        "| | Sonde | Résultat | Temps | IP |",
+        "|---|---|---|---|---|",
         *(
-            f"| {'✅' if r['ok'] else '❌'} | [{r['name']}]({r['url']}) | {r['detail']} | {r['ms']} ms |"
+            f"| {'✅' if r['ok'] else '❌'} | [{r['name']}]({r['url']}) | {r['detail']} | {r['ms']} ms | {r['ip']} |"
             for r in results
         ),
     ]
@@ -84,11 +142,16 @@ def main() -> int:
         if failures
         else f"**Les {len(results)} sondes répondent.**"
     )
-    Path(args.markdown).write_text(summary + "\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    note = diagnosis(results, source_ip)
+    header = summary + (f"\n\n{note}" if note else "") + f"\n\nSondes lancées depuis l'IP {source_ip}."
+    Path(args.markdown).write_text(header + "\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
     Path(args.failures).write_text(json.dumps(failures, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    print(f"Sondes lancées depuis l'IP {source_ip}")
     for r in results:
-        print(f"{'✅' if r['ok'] else '❌'} {r['name']} : {r['detail']} ({r['ms']} ms)")
+        print(f"{'✅' if r['ok'] else '❌'} {r['name']} : {r['detail']} ({r['ms']} ms, {r['ip']})")
+    if note:
+        print(note)
     return 1 if failures else 0
 
 
