@@ -86,6 +86,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           CODE: ${{ steps.sondes.outputs.code }}
+          # Exécutions en échec d'affilée avant d'alerter (≈ 15 min chacune).
+          # Certaines machines de GitHub ne joignent pas le VPS : un échec isolé
+          # n'est pas une panne. Ramener à 1 pour alerter dès le premier échec.
+          CONFIRMATIONS: 3
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           LABEL="panne-surveillance"
@@ -117,7 +121,17 @@ jobs:
           STATE=$(python3 -c "import json; print(','.join(sorted(f['name'] for f in json.load(open('echecs.json')))))")
           NOW=$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')
 
+          # Compteur d'exécutions en échec d'affilée
           if [ "$CODE" != "0" ]; then
+            ECHECS=$(( $(cat .surveillance/echecs 2>/dev/null || echo 0) + 1 ))
+            echo "$ECHECS" > .surveillance/echecs
+          else
+            rm -f .surveillance/echecs
+          fi
+
+          if [ "$CODE" != "0" ] && [ -z "$ISSUE" ] && [ "$ECHECS" -lt "$CONFIRMATIONS" ]; then
+            echo "::notice::Échec $ECHECS/$CONFIRMATIONS : panne non confirmée, aucune alerte pour l'instant ($NAMES)"
+          elif [ "$CODE" != "0" ]; then
             {
               echo "<!-- etat: $STATE -->"
               echo "@${{ github.repository_owner }} une panne a été détectée le $NOW."
